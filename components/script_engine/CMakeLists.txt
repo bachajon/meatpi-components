@@ -30,9 +30,9 @@ idf_component_register(
                   http_server_manager esp_http_server espressif__cjson
                   cmdline_manager console
                   esp_driver_gpio esp_driver_rmt esp_hw_support esp_system
-                  # ECU flashing (2026-11-27): the lock's NVS record, SHA-256,
-                  # SD files, the sleep check, µs pacing
-                  nvs_flash mbedtls external_storage sleep_manager esp_rom
+                  # ECU flashing (2026-11-27): the lock's NVS record, SD files,
+                  # the sleep check, µs pacing
+                  nvs_flash external_storage sleep_manager esp_rom
                   # the commit waits for no firmware update (2026-11-27)
                   ota_manager obd_chip
 )

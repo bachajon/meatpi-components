@@ -36,7 +36,6 @@
 #include <sys/stat.h>
 
 #include "esp_log.h"
-#include "psa/crypto.h"
 
 #include "external_storage.h"
 #include "flash_jobs.h"
@@ -60,7 +59,6 @@ typedef struct
     size_t         len;
     size_t         done;
     bool           append;
-    char          *hex;     /* sha256                                     */
 } se_file_job_t;
 
 static esp_err_t storage_ready(void)
@@ -179,54 +177,6 @@ static esp_err_t write_job(void *arg)
     return err;
 }
 
-static esp_err_t sha_job(void *arg)
-{
-    se_file_job_t *j = arg;
-    uint8_t bounce[SE_FILE_BOUNCE]; /* internal: the job's stack */
-    FILE *f = fopen(j->path, "rb");
-
-    if (f == NULL)
-    {
-        return ESP_ERR_NOT_FOUND;
-    }
-
-    psa_hash_operation_t op = psa_hash_operation_init();
-    esp_err_t err = (psa_hash_setup(&op, PSA_ALG_SHA_256) == PSA_SUCCESS)
-                        ? ESP_OK : ESP_FAIL;
-    size_t got;
-
-    while (err == ESP_OK && (got = fread(bounce, 1, sizeof(bounce), f)) > 0)
-    {
-        err = (psa_hash_update(&op, bounce, got) == PSA_SUCCESS) ? ESP_OK
-                                                                 : ESP_FAIL;
-    }
-
-    if (err == ESP_OK && ferror(f))
-    {
-        err = ESP_FAIL;
-    }
-
-    fclose(f);
-
-    uint8_t digest[32];
-    size_t n = 0;
-
-    if (err == ESP_OK &&
-        psa_hash_finish(&op, digest, sizeof(digest), &n) == PSA_SUCCESS &&
-        n == 32)
-    {
-        for (int i = 0; i < 32; i++)
-        {
-            snprintf(j->hex + 2 * i, 3, "%02x", digest[i]);
-        }
-
-        return ESP_OK;
-    }
-
-    psa_hash_abort(&op);
-    return ESP_FAIL;
-}
-
 esp_err_t se_file_size(const char *path, size_t *size)
 {
     se_file_job_t j = { .path = path };
@@ -263,14 +213,4 @@ esp_err_t se_file_write(const char *path, const uint8_t *d, size_t len,
     esp_err_t err = storage_ready();
 
     return (err == ESP_OK) ? flash_jobs_run(write_job, &j) : err;
-}
-
-esp_err_t se_file_sha256(const char *path, char hex[65])
-{
-    se_file_job_t j = { .path = path, .hex = hex };
-    esp_err_t err = storage_ready();
-
-    hex[0] = '\0';
-    (void)psa_crypto_init(); /* idempotent */
-    return (err == ESP_OK) ? flash_jobs_run(sha_job, &j) : err;
 }

@@ -79,32 +79,6 @@ bool se_lock_tx_allowed(se_lock_state_t s, bool from_runner);
 bool se_lock_http_allowed(se_lock_state_t s, bool read_only,
                           const char *uri, bool run_active);
 
-/* ---- checksum helpers (the flash_* bindings) ------------------------------ */
-
-typedef struct
-{
-    uint8_t  width;   /**< 1..32                                           */
-    uint32_t poly;
-    uint32_t init;
-    bool     refin;
-    bool     refout;
-    uint32_t xorout;
-} se_crc_spec_t;
-
-/** A parametric CRC (the Rocksoft model), bit by bit: scripts check
- *  blocks of a few KiB, so speed isn't the point. false: bad width. */
-bool se_crc(const se_crc_spec_t *spec, const uint8_t *d, size_t n,
-            uint32_t *out);
-
-/** Adler-32, continuing from @p adler (1 to start). */
-uint32_t se_adler32(uint32_t adler, const uint8_t *d, size_t n);
-
-/** The sum of @p n bytes as words of @p width bytes (1, 2 or 4),
- *  little- or big-endian, modulo 2^32. A trailing partial word is summed
- *  as if zero-padded. */
-uint32_t se_word_sum(const uint8_t *d, size_t n, uint8_t width,
-                     bool big_endian);
-
 #ifdef __cplusplus
 }
 #endif

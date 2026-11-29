@@ -22,7 +22,7 @@
  * @brief ISO-TP sessions and raw frames for the flash bindings, on the
  *        script runner task. Each session owns one can_manager queue
  *        subscription on its reply ID; the raw path owns one more, opened
- *        at the first flash_can_send/recv/quiet. All are closed after every
+ *        at the first flash_can_send/recv. All are closed after every
  *        run, and when the script stops the bus (can_stop wipes the
  *        subscriber table, so sessions opened before it are gone).
  *
@@ -151,17 +151,6 @@ void se_tp_close(int h)
 static se_tp_session_t *session(int h)
 {
     return (h >= 0 && h < SE_TP_SESSIONS && s_tp[h].used) ? &s_tp[h] : NULL;
-}
-
-void se_tp_flush(int h)
-{
-    se_tp_session_t *s = session(h);
-
-    if (s != NULL)
-    {
-        xQueueReset(s->q);
-        se_tp_rx_init(&s->rx, s->rx.buf, s->rx.cap);
-    }
 }
 
 /* Hand one frame to the driver; a full TX queue is waited out briefly. */
@@ -382,7 +371,7 @@ static esp_err_t raw_open(void)
 
 /* The raw subscription exists before the frame goes out, so a fast reply
    is never missed; frames queued before the send are dropped, so a recv
-   after it reads what came after it (flash_request does the same). */
+   after it reads what came after it. */
 esp_err_t se_raw_send(uint32_t id, bool ext, const uint8_t *d, uint8_t dlc)
 {
     if (dlc > 8)
@@ -441,44 +430,6 @@ esp_err_t se_raw_recv(const uint32_t *ids, size_t n_ids, uint32_t timeout_ms,
         if (id_match(ids, n_ids, out->id))
         {
             return ESP_OK;
-        }
-    }
-}
-
-bool se_raw_quiet(const uint32_t *ids, size_t n_ids, uint32_t window_ms,
-                  uint32_t timeout_ms)
-{
-    if (raw_open() != ESP_OK)
-    {
-        return false;
-    }
-
-    int64_t now = esp_timer_get_time();
-    int64_t deadline = now + (int64_t)timeout_ms * 1000;
-    int64_t quiet_until = now + (int64_t)window_ms * 1000;
-    can_core_frame_t f;
-
-    while (true)
-    {
-        now = esp_timer_get_time();
-
-        if (now >= quiet_until)
-        {
-            return true;
-        }
-
-        if (now >= deadline)
-        {
-            return false;
-        }
-
-        int64_t until = (quiet_until < deadline) ? quiet_until : deadline;
-        uint32_t wait = ms_left(until);
-
-        if (xQueueReceive(s_raw_q, &f, ms_ticks(wait)) == pdTRUE &&
-            id_match(ids, n_ids, f.id))
-        {
-            quiet_until = esp_timer_get_time() + (int64_t)window_ms * 1000;
         }
     }
 }

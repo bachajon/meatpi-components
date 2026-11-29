@@ -357,70 +357,6 @@ static int b_recv(bvm *vm)
     be_return(vm);
 }
 
-/* flash_request(h, bytes[, timeout_ms[, {pending_ms, retries, raw}]])
- * -> the reply; waits through 7F xx 78; a 7F reply raises "nrc" unless raw;
- * nil when nothing came (after the retries). */
-static int b_request(bvm *vm)
-{
-    need_reflash(vm);
-
-    int h = handle_arg(vm);
-    size_t n = 0;
-    const uint8_t *d = se_fl_bytes(vm, 2, &n);
-    uint32_t timeout = ms_arg(vm, 3, 1000);
-    uint32_t pending = (uint32_t)opt_int(vm, 4, "pending_ms", 5000, 0, 600000,
-                                         "pending_ms is 0..600000");
-    int retries = (int)opt_int(vm, 4, "retries", 0, 0, 16, "retries is 0..16");
-    bool raw = opt_flag(vm, 4, "raw");
-
-    for (int attempt = 0; attempt <= retries; attempt++)
-    {
-        se_check_budget(vm); /* Stop and the budget, before every attempt */
-        se_tp_flush(h);
-
-        esp_err_t err = se_tp_send(h, d, n, timeout);
-
-        if (err != ESP_OK && err != ESP_ERR_TIMEOUT)
-        {
-            be_raise(vm, FL_ERR, esp_err_to_name(err));
-        }
-
-        const uint8_t *r = NULL;
-        size_t rn = 0;
-        uint32_t wait = timeout;
-
-        while (err == ESP_OK &&
-               (err = se_tp_recv(h, &r, &rn, wait)) == ESP_OK)
-        {
-            bool pending_reply = rn >= 3 && r[0] == 0x7F && r[2] == 0x78;
-
-            if (!pending_reply)
-            {
-                if (!raw && rn >= 3 && r[0] == 0x7F)
-                {
-                    char msg[32];
-
-                    snprintf(msg, sizeof(msg), "NRC 0x%02X for 0x%02X", r[2], r[1]);
-                    be_raise(vm, "nrc", msg);
-                }
-
-                be_pushbytes(vm, r, rn);
-                be_return(vm);
-            }
-
-            wait = pending;
-            se_check_budget(vm);
-        }
-
-        if (err != ESP_ERR_TIMEOUT)
-        {
-            be_raise(vm, FL_ERR, esp_err_to_name(err));
-        }
-    }
-
-    be_return_nil(vm);
-}
-
 /* ---- raw frames ---------------------------------------------------------------- */
 
 /* flash_can_send(id, bytes[, ext]) -> true */
@@ -483,19 +419,6 @@ static int b_can_recv(bvm *vm)
     be_return(vm);
 }
 
-/* flash_can_quiet(window_ms, timeout_ms[, [ids]]) -> bool */
-static int b_can_quiet(bvm *vm)
-{
-    se_check_budget(vm);
-
-    uint32_t ids[16];
-    size_t n = ids_arg(vm, 3, ids, 16);
-
-    be_pushbool(vm, se_raw_quiet(ids, n, ms_arg(vm, 1, 1000),
-                                 ms_arg(vm, 2, 10000)));
-    be_return(vm);
-}
-
 /* ---- the run ------------------------------------------------------------------- */
 
 static int b_commit(bvm *vm)
@@ -550,11 +473,9 @@ static const struct
     { "flash_isotp",           b_isotp },
     { "flash_send",            b_send },
     { "flash_recv",            b_recv },
-    { "flash_request",         b_request },
     { "flash_close",           b_close },
     { "flash_can_send",        b_can_send },
     { "flash_can_recv",        b_can_recv },
-    { "flash_can_quiet",       b_can_quiet },
     { "flash_commit",          b_commit },
     { "flash_abort_requested", se_fr_abort_requested },
     { "flash_state",           se_fr_state },
@@ -567,11 +488,6 @@ static const struct
     { "flash_file_size",       se_fb_file_size },
     { "flash_file_read",       se_fb_file_read },
     { "flash_file_write",      se_fb_file_write },
-    { "flash_file_sha256",     se_fb_file_sha256 },
-    { "flash_crc",             se_fb_crc },
-    { "flash_adler32",         se_fb_adler32 },
-    { "flash_sum",             se_fb_sum },
-    { "flash_sha256",          se_fb_sha256 },
 };
 
 #define N_FLASH (sizeof(FLASH_BINDINGS) / sizeof(FLASH_BINDINGS[0]))

@@ -117,23 +117,25 @@ session on any IDs (11 or 29 bit), with extended addressing (`ae_tx`,
 advertises (a block size gets our flow control after every block), and
 `gap_us`: the least time between its own consecutive frames, whatever the
 ECU's flow control allows. PDUs up to 4095 bytes; a receive timeout runs
-until the first frame, then between frames. `flash_request` waits through
-`7F xx 78` and raises `nrc` on a negative reply. `flash_can_send/recv/quiet`
-handle raw frames: the raw subscription opens before the first send, and a
+until the first frame, then between frames; a script waits through
+`7F xx 78` itself. `flash_can_send/recv` handle raw frames: the raw
+subscription opens before the first send, and a
 send drops what was queued before it. Options and ids are checked: a wrong
 type or a value out of range raises rather than being read as something
 else. Everything runs on the runner task, so the frames are paced from one
 place and the lock can admit exactly them. `can_stop()` closes the
 sessions (the bus's subscriber table goes with it).
 
-**Data on the SD card.** `flash_file_read` (4 KiB a call),
-`flash_file_write` (a backup, a readback), `flash_file_sha256` (check a
-staged image before the commit). They run through `flash_jobs`, on an
+**Data on the SD card.** `flash_file_size`, `flash_file_read` (4 KiB a
+call) and `flash_file_write` (a backup, a readback). They run through
+`flash_jobs`, on an
 internal stack, as a precaution: one run reading SD through
 `obd_file_read` on the runner's PSRAM stack ended in a "Cache error" reset
 (2026-11-27, firmware 6.0.0-beta.12) whose cause is not established.
-Checks: `flash_crc` (any CRC up to 32 bits), `flash_adler32`, `flash_sum`,
-`flash_sha256`.
+No checksum is computed in C. The tool that stages a job checks its staged
+files (reading them back through `/api/fs/download`) and corrects an
+image's own checksums before staging it. A check the ECU's protocol needs
+can be computed by that tool and passed as a param, or summed in Berry.
 
 **Memory in a long pass.** A script that holds an image in memory (a
 Toyota engine's records are about 1.3 MB of 1 KiB `bytes` pieces) has to
@@ -196,13 +198,19 @@ tool shows.
 ```berry
 # a UDS download, sketched (the real sequence is the vehicle's)
 var ecu = flash_isotp(0x7E0, 0x7E8, {'pad': 0xAA})
-var img = flash_param('image')                     # '/sd/flash/app.bin'
-if flash_file_sha256(img) != flash_param('sha256') raise 'flash_error', 'image' end
-flash_request(ecu, bytes('1002'), 1000)
-var seed = flash_request(ecu, bytes('2701'), 1000)
-flash_request(ecu, bytes('2702') + my_key(seed), 1000)
+var img = flash_param('image')                     # '/sd/flash/app.bin', checked by the tool
+def request(h, req, timeout)                       # the reply, waiting through 7F xx 78
+  while flash_recv(h, 0) != nil end                # what an earlier request left
+  flash_send(h, req, timeout)
+  var r = flash_recv(h, timeout)
+  while r != nil && r.size() >= 3 && r[0] == 0x7F && r[2] == 0x78 r = flash_recv(h, timeout) end
+  return r
+end
+request(ecu, bytes('1002'), 1000)
+var seed = request(ecu, bytes('2701'), 1000)
+request(ecu, bytes('2702') + my_key(seed), 1000)
 flash_commit('erase')
-flash_request(ecu, bytes('3101FF00'), 30000, {'pending_ms': 30000})
+request(ecu, bytes('3101FF00'), 30000)
 flash_state('loader')
 # 34 / 36 per block from flash_file_read(img, off, n) / 37 / 11 01 ...
 ```
@@ -219,8 +227,8 @@ task (the SD jobs ride the `flash_jobs` worker, at most 784 B of frame).
 filesystem, obd_gate, flash_jobs, autopid, settings_manager, log_manager,
 esp_timer, esp_mm, http_server_manager, esp_http_server, espressif__cjson,
 cmdline_manager, console, the GPIO/RMT drivers, esp_hw_support,
-esp_system, and since 2026-11-27 nvs_flash, mbedtls (PSA SHA-256),
-external_storage, sleep_manager, esp_rom, ota_manager and obd_chip.
+esp_system, and since 2026-11-27 nvs_flash, external_storage,
+sleep_manager, esp_rom, ota_manager and obd_chip.
 
 Order: `script_engine_init()` reads the flash record (through
 `flash_jobs`) and installs the TX gate, the HTTP lock gate and the sleep

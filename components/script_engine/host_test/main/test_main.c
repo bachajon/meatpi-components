@@ -53,8 +53,6 @@ void test_tp_block_size_flow_control(void);
 void test_lock_lifecycle(void);
 void test_lock_tx_gate(void);
 void test_lock_http_gate(void);
-void test_crc_catalogue(void);
-void test_adler32_and_sum(void);
 
 void test_gpio_denylist(void);
 void test_gpio_can_alias_needs_stop(void);
@@ -182,8 +180,6 @@ void app_main(void)
     RUN_TEST(test_lock_lifecycle);
     RUN_TEST(test_lock_tx_gate);
     RUN_TEST(test_lock_http_gate);
-    RUN_TEST(test_crc_catalogue);
-    RUN_TEST(test_adler32_and_sum);
 
     UNITY_END();
 }

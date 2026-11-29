@@ -42,12 +42,6 @@ static const se_bind_doc_t FLASH_DOCS[] =
       "Receive the next PDU on a session (up to 4095 bytes). The timeout runs "
       "until the first frame, then between frames; 0 looks once.",
       "var ack = flash_recv(ldr, 1000)" },
-    { "flash_request", "flash_request(h, bytes[, timeout_ms[, opts]])", "flash",
-      "the reply bytes, or nil",
-      "Send and wait for the reply, waiting through 7F xx 78. A negative "
-      "reply raises 'nrc' unless opts has raw: true. opts: pending_ms, "
-      "retries, raw.",
-      "var seed = flash_request(ecu, bytes('2701'), 1500)" },
     { "flash_close", "flash_close(h)", "flash", "nil",
       "Close a session (every session also closes when the run ends).",
       "flash_close(ldr)" },
@@ -61,11 +55,6 @@ static const se_bind_doc_t FLASH_DOCS[] =
       "The next frame on the bus, or the next one with that id (an int) or "
       "an id in the list (1 to 16 ints). 0 ms looks once.",
       "var f = flash_can_recv(600, [0x758])" },
-    { "flash_can_quiet", "flash_can_quiet(window_ms, timeout_ms[, ids])", "flash",
-      "bool",
-      "Wait until no frame (or none with these ids) was seen for window_ms; "
-      "false when timeout_ms ran out first.",
-      "flash_can_quiet(1200, 5000, [0x1C4])" },
     { "flash_commit", "flash_commit([label])", "flash", "true",
       "The point of no return, just before the first erase; async runs only. "
       "Records it in NVS, then locks the device: only flash_* bindings reach "
@@ -114,22 +103,6 @@ static const se_bind_doc_t FLASH_DOCS[] =
     { "flash_file_write", "flash_file_write(path, bytes[, append])", "flash", "true",
       "Write or append bytes to an SD-card file (a backup, a readback).",
       "flash_file_write('/sd/flash/backup.bin', data, true)" },
-    { "flash_file_sha256", "flash_file_sha256(path)", "flash", "hex string, or nil",
-      "SHA-256 of a whole SD-card file: check a staged image before the commit.",
-      "if flash_file_sha256(p) != want raise 'flash_error', 'bad image' end" },
-    { "flash_crc", "flash_crc(bytes, width, poly, init, refin, refout, xorout)",
-      "flash", "int",
-      "Any CRC of up to 32 bits (Rocksoft model). With only bytes: CRC-32.",
-      "var c = flash_crc(block, 16, 0x1021, 0xFFFF, false, false, 0)" },
-    { "flash_adler32", "flash_adler32(bytes[, adler])", "flash", "int",
-      "Adler-32, continuing from adler (1 to start).",
-      "var a = flash_adler32(block)" },
-    { "flash_sum", "flash_sum(bytes, width[, big_endian])", "flash", "int",
-      "Sum of 1-, 2- or 4-byte words, modulo 2^32.",
-      "var s = flash_sum(block, 4)" },
-    { "flash_sha256", "flash_sha256(bytes)", "flash", "hex string",
-      "SHA-256 of a bytes value, as 64 hex characters.",
-      "var h = flash_sha256(bytes('00'))" },
 };
 
 size_t se_flash_doc_count(void)

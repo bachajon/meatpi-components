@@ -59,9 +59,6 @@ esp_err_t se_tp_send(int h, const uint8_t *msg, size_t len,
 esp_err_t se_tp_recv(int h, const uint8_t **out, size_t *len,
                      uint32_t timeout_ms);
 
-/** Drop whatever the session has queued (a stale reply). */
-void se_tp_flush(int h);
-
 /** One raw frame. Opens the raw subscription first and drops the frames
  *  it queued before the send. */
 esp_err_t se_raw_send(uint32_t id, bool ext, const uint8_t *d, uint8_t dlc);
@@ -70,11 +67,6 @@ esp_err_t se_raw_send(uint32_t id, bool ext, const uint8_t *d, uint8_t dlc);
  *  of 0 looks at the queue once. */
 esp_err_t se_raw_recv(const uint32_t *ids, size_t n_ids, uint32_t timeout_ms,
                       can_core_frame_t *out);
-
-/** True once no matching frame was seen for @p window_ms; false when
- *  @p timeout_ms ran out first. */
-bool se_raw_quiet(const uint32_t *ids, size_t n_ids, uint32_t window_ms,
-                  uint32_t timeout_ms);
 
 /** After every run: close every session and the raw subscription. */
 void se_tp_epilogue(void);
@@ -93,7 +85,6 @@ esp_err_t se_file_read(const char *path, size_t off, uint8_t *buf, size_t len,
 esp_err_t se_file_write(const char *path, const uint8_t *d, size_t len,
                         bool append);
 /** SHA-256 of a whole file, as 64 hex characters. */
-esp_err_t se_file_sha256(const char *path, char hex[65]);
 
 /* ---- the run, the lock, the bindings (script_engine_flash.c) -------------- */
 
@@ -111,11 +102,6 @@ const char    *se_fl_str(bvm *vm, int idx, const char *what);
 int se_fb_file_size(bvm *vm);
 int se_fb_file_read(bvm *vm);
 int se_fb_file_write(bvm *vm);
-int se_fb_file_sha256(bvm *vm);
-int se_fb_crc(bvm *vm);
-int se_fb_adler32(bvm *vm);
-int se_fb_sum(bvm *vm);
-int se_fb_sha256(bvm *vm);
 /* the run bindings (script_engine_flash_bind_run.c) */
 int se_fr_abort_requested(bvm *vm);
 int se_fr_state(bvm *vm);
