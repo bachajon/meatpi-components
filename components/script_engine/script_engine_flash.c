@@ -433,6 +433,15 @@ esp_err_t se_flash_commit(const char *label)
         return ESP_ERR_INVALID_STATE; /* it would restart or reset the chip */
     }
 
+    lock_mx();
+    bool stopped = s_kill_pending; /* a Stop seen first never touches NVS */
+    unlock_mx();
+
+    if (stopped)
+    {
+        return ESP_ERR_NOT_ALLOWED;
+    }
+
     se_nvs_job_t j = { .label = stored };
     esp_err_t err = flash_jobs_run(nvs_write_job, &j);
 
@@ -445,9 +454,15 @@ esp_err_t se_flash_commit(const char *label)
 
     if (s_kill_pending)
     {
-        /* Stop came while the record was written: never commit */
+        /* Stop came while the record was written: never commit. A lock
+           already held (a recovery run's: failed or recovery) keeps a record
+           for the next boot, the earlier write's label; otherwise none. */
+        bool held = se_lock_held(s_lock);
+        char previous[SE_LABEL_MAX];
+
+        copy(previous, sizeof(previous), s_commit_label[0] ? s_commit_label : "flash");
         unlock_mx();
-        j.label = NULL;
+        j.label = held ? previous : NULL;
         (void)flash_jobs_run(nvs_write_job, &j);
         return ESP_ERR_NOT_ALLOWED;
     }

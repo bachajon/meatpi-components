@@ -107,7 +107,9 @@ static const se_bind_doc_t FLASH_DOCS[] =
       "var n = flash_file_size('/sd/flash/records.bin')" },
     { "flash_file_read", "flash_file_read(path, offset, len)", "flash",
       "bytes, or nil",
-      "Read up to 4096 bytes of an SD-card file, on an internal stack.",
+      "Read up to 4096 bytes of an SD-card file, on an internal stack. A "
+      "script holding megabytes of pieces should call gc.collect() every few "
+      "dozen requests: see README, Flashing.",
       "var piece = flash_file_read('/sd/flash/records.bin', off, 1024)" },
     { "flash_file_write", "flash_file_write(path, bytes[, append])", "flash", "true",
       "Write or append bytes to an SD-card file (a backup, a readback).",

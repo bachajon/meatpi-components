@@ -170,8 +170,11 @@ bool se_flash_budget_exempt(void);
 /* what the bindings change, on the runner */
 /* NVS first, then lock. ESP_ERR_NOT_SUPPORTED: not an async run;
    ESP_ERR_INVALID_STATE: a firmware update of the WiCAN or its OBD chip
-   runs; ESP_ERR_NOT_ALLOWED: Stop was pressed (record erased again);
-   other: the NVS write failed. In every error case nothing is locked. */
+   runs; ESP_ERR_NOT_ALLOWED: Stop came first (NVS untouched) or while the
+   record was written (then the record is put back to the earlier label
+   when a lock was already held, a recovery run's, and erased otherwise);
+   other: the NVS write failed. An error leaves the lock as it was: it
+   never locks a device that was not locked, nor unlocks one that was. */
 esp_err_t    se_flash_commit(const char *label);
 void         se_flash_set_phase(const char *phase);
 void         se_flash_set_progress(uint32_t done, uint32_t total);

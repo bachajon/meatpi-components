@@ -135,10 +135,26 @@ internal stack, as a precaution: one run reading SD through
 Checks: `flash_crc` (any CRC up to 32 bits), `flash_adler32`, `flash_sum`,
 `flash_sha256`.
 
+**Memory in a long pass.** A script that holds an image in memory (a
+Toyota engine's records are about 1.3 MB of 1 KiB `bytes` pieces) has to
+collect its own garbage. Berry collects by itself only once its heap has
+doubled since the last collection, which such a script puts past the
+WiCAN's PSRAM, so its collections start from failed allocations instead.
+Those skip the destructors (`be_gc.c`), and a `bytes` buffer is only freed
+by one, so every reply buffer collected that way is lost until an
+allocation fails for good. That error is not a Berry exception and no
+`except` catches it. Call `gc.collect()` (an explicit collection runs the
+destructors) every few dozen requests. Empty a big list (`.clear()`) before
+dropping it: the last `for` loop over it stays reachable from Berry's saved
+traceback until the next exception. Measured with the Toyota script in
+YotaFlash's simulator: a two-part write peaked at 3.4 MB without these
+steps and at 1.7 MB with them.
+
 **The point of no return.** `flash_commit(label)` is called just before the
-first erase. It is refused (nothing locked) in a synchronous run, while a
+first erase. It is refused (nothing new locked) in a synchronous run, while a
 firmware update of the WiCAN or its OBD chip runs, with an `obd_claim()`
-open, or when Stop arrived while it was being recorded. Otherwise it writes
+open, or when Stop came before or while it was being recorded (a lock a
+recovery run already held stays as it was, its record too). Otherwise it writes
 an NVS record (`se_flash`/`commit`, the label cut to 63 bytes) and only
 then locks the device:
 
